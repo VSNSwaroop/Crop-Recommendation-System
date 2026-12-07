@@ -1,5 +1,6 @@
 import importlib
 import os
+import re
 
 os.environ["SECRET_KEY"] = "test-secret-key-that-is-long-enough"
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
@@ -33,7 +34,11 @@ def test_prediction_requires_authentication():
     app_module.app.config.update(TESTING=True)
     client = app_module.app.test_client()
 
-    response = client.post("/predict")
+    login_page = client.get("/login")
+    token = re.search(rb'name="csrf_token" value="([^"]+)"', login_page.data)
+    assert token is not None
+
+    response = client.post("/predict", data={"csrf_token": token.group(1).decode()})
 
     assert response.status_code == 302
     assert "/login" in response.headers["Location"]
